@@ -1,0 +1,68 @@
+Step 3: View and Verify
+Browser View: Open http://localhost:30081 in your browser.
+Action: Refresh the page every 5-10 seconds.
+Result: You will see the timestamp and random number change. This proves the Writer updated the file, and the Server served the new version from the shared disk.
+Check the Shared Volume:
+Let's exec into the Nginx container to see the file physically exists there, even though the Writer container put it there.
+bash
+
+# Get a pod name
+POD_NAME=$(kubectl get pods -l app=shared-content -o jsonpath="{.items[0].metadata.name}")
+
+# List files in the Nginx container (The file 'index.html' was created by the BusyBox writer!)
+kubectl exec $POD_NAME -c server -- ls -l /usr/share/nginx/html
+
+# Read the content directly from inside the Nginx container
+kubectl exec $POD_NAME -c server -- cat /usr/share/nginx/html
+Project 2 Mastery Commands (Do these to practice)
+1. Isolate Container Logs
+Since this pod has two containers, a normal kubectl logs will fail or ask you to choose. You must specify the container name.
+
+bash
+
+# View logs of the Writer (The Sidecar)
+kubectl logs $POD_NAME -c writer
+
+# View logs of the Server (Nginx access logs)
+kubectl logs $POD_NAME -c server
+2. Exec into a Specific Container
+Sometimes you only want to debug one container, not the whole pod.
+
+bash
+
+# Open an interactive shell inside the Writer container
+kubectl exec -it $POD_NAME -c writer -- sh
+
+# Inside the shell, manually verify the shared file:
+# cat /var/log/index.html
+# exit
+3. Simulating a Sidecar Failure
+What happens if the sidecar dies? The main app keeps running, but data gets stale.
+
+bash
+
+# Crash the writer container
+kubectl exec $POD_NAME -c writer -- kill 1
+
+# Check pods immediately
+kubectl get pods
+You will see the Pod status is Running, but if you describe it, you might see the writer container restarting or in a crash loop state. The Nginx server is still serving the old data perfectly fine.
+
+4. Cleanup
+
+bash
+
+kubectl delete -f multi-container-deploy.yaml
+kubectl delete -f multi-container-service.yaml
+Project 2 Completion Checklist
+ I deployed a Pod with 2 containers (Deployment).
+ I used emptyDir to share a file between them.
+ I verified via Browser that the Writer's data appeared in the Server's response.
+ I used kubectl logs -c to view logs for a specific container.
+ I understand that if the Pod dies, the emptyDir data is lost forever (it is temporary storage).
+
+
+
+to run minikube 
+
+minikube service web-service

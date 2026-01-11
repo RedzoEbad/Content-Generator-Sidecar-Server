@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: content-gen-deploy
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: shared-content
+  template:
+    metadata:
+      labels:
+        app: shared-content
+    spec:
+      # 1. Create the shared volume
+      volumes:
+      - name: shared-vol
+        emptyDir: {} 
+
+      containers:
+      # 2. Container A: The Writer (Sidecar)
+      - name: writer
+        image: busybox
+        command: ["/bin/sh"]
+        args:
+          - -c
+          - >
+            while true; 
+            do 
+              echo "Generated Data: $(date) | Random: $RANDOM" > /var/log/index.html; 
+              sleep 5; 
+            done
+        volumeMounts:
+        - name: shared-vol
+          mountPath: /var/log  # Writer writes here
+
+      # 3. Container B: The Server (Main App)
+      - name: server
+        image: nginx:stable-alpine
+        ports:
+        - containerPort: 80
+        volumeMounts:
+        - name: shared-vol
+          mountPath: /usr/share/nginx/html  # Nginx reads from here (mapping the file)
